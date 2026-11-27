@@ -1,0 +1,61 @@
+
+
+__cpp {
+
+#include "../assets/pch.h"
+
+template<typename T>
+class bvec final {
+public:
+    bvec(T outside) 
+        : i_vec{  }
+        , i_outside{ std::move(outside) } 
+    {}
+
+    ~bvec() = default;
+
+    const T& get(size_t index) const {
+        size_t vec_size = i_vec.size();
+        if (index >= vec_size) {
+            return i_outside;
+        }
+
+        return i_vec[index];
+    }
+
+    const T& get(ptrdiff_t index) const {
+        if (index < 0) {
+            return i_outside;
+        }
+
+        size_t vec_size = i_vec.size();
+        if (index >= vec_size) {
+            return i_outside;
+        }
+
+        return i_vec[index];
+    }
+
+    std::vector<T> i_vec;
+    T i_outside;
+};
+
+}
+
+func res<str, str> read_file(str path) [sys] {
+    __cpp {
+        std::ifstream file(std::string(path), std::ios::binary);
+        
+        if (!file.is_open()) {
+            return std::unexpected("failed to open file: " + std::string(path));
+        }
+
+        std::string content((std::istreambuf_iterator<char>(file)), std::istreambuf_iterator<char>());
+
+        if (file.bad()) {
+            return std::unexpected("failed to read file: " + std::string(path));
+        }
+
+        return content;
+    }
+}

@@ -1,0 +1,31 @@
+{
+  "name": "sm-lang",
+  "displayName": "sm-lang",
+  "description": "sm-lang extension",
+  "version": "0.0.1",
+  "publisher": "symsq",
+  "engines": {
+    "vscode": "^1.80.0"
+  },
+  "categories": ["Programming Languages"],
+  "contributes": {
+    "languages": [
+      {
+        "id": "sm",
+        "aliases": ["SM", "sm"],
+        "extensions": [".sm"],
+        "configuration": "./language-configuration.json"
+      }
+    ],
+    "grammars": [
+      {
+        "language": "sm",
+        "scopeName": "source.sm",
+        "path": "./syntaxes/sm.tmLanguage.json",
+        "embeddedLanguages": {
+          "meta.embedded.block.cpp": "cpp"
+        }
+      }
+    ]
+  }
+}

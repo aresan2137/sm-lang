@@ -1,0 +1,20 @@
+#pragma once
+
+#include <iostream>
+#include <cstdlib>
+#include <ctime>
+#include <cstdint>
+#include <string>
+#include <string_view>
+#include <vector>
+#include <regex>
+#include <functional>
+#include <variant>
+#include <stdexcept>
+#include <stdfloat>
+#include <algorithm>
+#include <cstddef>
+#include <expected>
+#include <fstream>
+#include <iterator>
+#include <format>

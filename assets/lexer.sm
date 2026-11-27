@@ -1,0 +1,350 @@
+option TokenType {
+    void Whitespace,
+    void Comment,
+    void InlineComment,
+    void EOFc,
+    str String,
+    str Name,
+    i64 Int,
+    f64 Float,
+    bool Bool,
+    str CppBlock,
+    void PrencOpen, // (
+    void PrencClose, // )
+    void FancyOpen, // {
+    void FancyClose, // }
+    void CubeOpen, // [
+    void CubeClose, // ]
+    void ArrowOpen, // <
+    void ArrowClose, // >
+    void Semi, // ;
+    void Dot, // .
+    void Comma, // ,
+    void DiColon, // ::
+    void Set, // =
+    void Eql, // ==
+    void NEql, // !=
+    void GOE, // >=
+    void LOE, // <=
+    void Modulo, // %
+    void Add, // +
+    void Sub, // -
+    void Div, // /
+    void Mul, // *
+    void StrAdd, // ..
+    void AddSet, // +=
+    void SubSet, // -=
+    void DivSet, // /=
+    void MulSet, // *=
+    void StrAddSet, // .=
+    void Or, // ||
+    void And, // &&
+    void Xor, // ^^
+    void BOr, // |
+    void BAnd, // &
+    void BXor, // ^
+    void Not, // !
+
+    void KeyFunc,
+    void KeyRet,
+    void KeyVar,
+    void KeyWhile,
+    void KeyIf,
+    void KeyElse,
+    void KeyFor,
+    void KeyStruct,
+    void KeyClass,
+    void KeyMut,
+    void KeyBreak,
+    void KeyContinue,
+    void KeyPub,
+    void KeyNew,
+    void KeyDelete,
+    void KeyEnum,
+    void KeyOption,
+    void KeyUse
+}
+
+struct Token {
+    TokenType type;
+    us line;
+    us ch;
+}
+
+func void update_position(strv text, &mut us line, &mut us ch) [] {
+    __cpp {
+        for (char c : text) {
+            if (c == '\n') {
+                line += 1;
+                ch = 1;
+            } else {
+                ch += 1;
+            }
+        }
+    }
+}
+
+func str trim_and_remove_cr(strv sv) [] {
+    __cpp {
+        size_t start = 0;
+        while (start < sv.size() && std::isspace(static_cast<unsigned char>(sv[start]))) {
+            ++start;
+        }
+        size_t end = sv.size();
+        while (end > start && std::isspace(static_cast<unsigned char>(sv[end - 1]))) {
+            --end;
+        }
+        std::string res;
+        res.reserve(end - start);
+        for (size_t i = start; i < end; ++i) {
+            if (sv[i] != '\r') {
+                res.push_back(sv[i]);
+            }
+        }
+        return res;
+    }
+}
+
+func res<bvec<Token>, str> tokenize(strv code) [] {
+    __cpp {
+        const std::regex cpp_prefix_re(R"(__cpp\s*\{)");
+
+        struct Rule {
+            std::regex pattern;
+            std::function<TokenType(std::string_view)> constructor;
+        };
+
+        auto simple = [](auto variant_val) {
+            return [variant_val](std::string_view) -> TokenType {
+                return variant_val;
+            };
+        };
+
+        const std::vector<Rule> rules = {
+            { std::regex(R"(\s+)"), simple(TokenType_Whitespace{}) },
+            { std::regex(R"(//[^\n]*)"), simple(TokenType_Comment{}) },
+            { std::regex(R"(/\*[\s\S]*?\*/)"), simple(TokenType_InlineComment{}) },
+            {
+                std::regex(R"("([^"\\]|\\.)*")"),
+                [](std::string_view text) -> TokenType {
+                    return TokenType_String{ std::string(text.substr(1, text.size() - 2)) };
+                }
+            },
+            {
+                std::regex(R"(\d+\.\d+)"),
+                [](std::string_view val) -> TokenType {
+                    return TokenType_Float{ static_cast<std::float64_t>(std::stod(std::string(val))) };
+                }
+            },
+            {
+                std::regex(R"(\d+)"),
+                [](std::string_view val) -> TokenType {
+                    return TokenType_Int{ static_cast<int64_t>(std::stoll(std::string(val))) };
+                }
+            },
+
+            { std::regex(R"(func\b)"), simple(TokenType_KeyFunc{}) },
+            { std::regex(R"(var\b)"), simple(TokenType_KeyVar{}) },
+            { std::regex(R"(while\b)"), simple(TokenType_KeyWhile{}) },
+            { std::regex(R"(if\b)"), simple(TokenType_KeyIf{}) },
+            { std::regex(R"(else\b)"), simple(TokenType_KeyElse{}) },
+            { std::regex(R"(ret\b)"), simple(TokenType_KeyRet{}) },
+            { std::regex(R"(for\b)"), simple(TokenType_KeyFor{}) },
+            { std::regex(R"(struct\b)"), simple(TokenType_KeyStruct{}) },
+            { std::regex(R"(class\b)"), simple(TokenType_KeyClass{}) },
+            { std::regex(R"(mut\b)"), simple(TokenType_KeyMut{}) },
+            { std::regex(R"(break\b)"), simple(TokenType_KeyBreak{}) },
+            { std::regex(R"(continue\b)"), simple(TokenType_KeyContinue{}) },
+            { std::regex(R"(pub\b)"), simple(TokenType_KeyPub{}) },
+            { std::regex(R"(new\b)"), simple(TokenType_KeyNew{}) },
+            { std::regex(R"(delete\b)"), simple(TokenType_KeyDelete{}) },
+            { std::regex(R"(enum\b)"), simple(TokenType_KeyEnum{}) },
+            { std::regex(R"(option\b)"), simple(TokenType_KeyOption{}) },
+            { std::regex(R"(use\b)"), simple(TokenType_KeyUse{}) },
+
+            { std::regex(R"(true\b)"), simple(TokenType_Bool{ true }) },
+            { std::regex(R"(false\b)"), simple(TokenType_Bool{ false }) },
+
+            { std::regex(R"(==)"), simple(TokenType_Eql{}) },
+            { std::regex(R"(!=)"), simple(TokenType_NEql{}) },
+            { std::regex(R"(>=)"), simple(TokenType_GOE{}) },
+            { std::regex(R"(<=)"), simple(TokenType_LOE{}) },
+
+            { std::regex(R"(\()"), simple(TokenType_PrencOpen{}) },
+            { std::regex(R"(\))"), simple(TokenType_PrencClose{}) },
+            { std::regex(R"(\{)"), simple(TokenType_FancyOpen{}) },
+            { std::regex(R"(\})"), simple(TokenType_FancyClose{}) },
+            { std::regex(R"(\[)"), simple(TokenType_CubeOpen{}) },
+            { std::regex(R"(\])"), simple(TokenType_CubeClose{}) },
+            { std::regex(R"(<)"), simple(TokenType_ArrowOpen{}) },
+            { std::regex(R"(>)"), simple(TokenType_ArrowClose{}) },
+
+            { std::regex(R"(\+=)"), simple(TokenType_AddSet{}) },
+            { std::regex(R"(-=)"), simple(TokenType_SubSet{}) },
+            { std::regex(R"(/=)"), simple(TokenType_DivSet{}) },
+            { std::regex(R"(\*=)"), simple(TokenType_MulSet{}) },
+            { std::regex(R"(\.=)"), simple(TokenType_StrAddSet{}) },
+
+            { std::regex(R"(%)"), simple(TokenType_Modulo{}) },
+            { std::regex(R"(\+)"), simple(TokenType_Add{}) },
+            { std::regex(R"(-)"), simple(TokenType_Sub{}) },
+            { std::regex(R"(/)"), simple(TokenType_Div{}) },
+            { std::regex(R"(\*)"), simple(TokenType_Mul{}) },
+            { std::regex(R"(\.\.)"), simple(TokenType_StrAdd{}) },
+
+            { std::regex(R"(::)"), simple(TokenType_DiColon{}) },
+            { std::regex(R"(\.)"), simple(TokenType_Dot{}) },
+            { std::regex(R"(,)"), simple(TokenType_Comma{}) },
+
+            { std::regex(R"(\|\|)"), simple(TokenType_Or{}) },
+            { std::regex(R"(&&)"), simple(TokenType_And{}) },
+            { std::regex(R"(\^\^)"), simple(TokenType_Xor{}) },
+            { std::regex(R"(\|)"), simple(TokenType_BOr{}) },
+            { std::regex(R"(&)"), simple(TokenType_BAnd{}) },
+            { std::regex(R"(\^)"), simple(TokenType_BXor{}) },
+            { std::regex(R"(!)"), simple(TokenType_Not{}) },
+
+            { std::regex(R"(=)"), simple(TokenType_Set{}) },
+            { std::regex(R"(;)"), simple(TokenType_Semi{}) },
+
+            {
+                std::regex(R"([a-zA-Z_]\w*\b)"),
+                [](std::string_view name) -> TokenType {
+                    return TokenType_Name{ std::string(name) };
+                }
+            }
+        };
+
+        std::vector<Token> tokens;
+        std::string_view cursor = code;
+        size_t line = 1;
+        size_t ch = 1;
+
+        while (!cursor.empty()) {
+            std::match_results<std::string_view::const_iterator> m;
+
+            if (std::regex_search(cursor.begin(), cursor.end(), m, cpp_prefix_re, std::regex_constants::match_continuous)) {
+                size_t token_line = line;
+                size_t token_ch = ch;
+
+                size_t body_start = static_cast<size_t>(m.length());
+                std::string_view remainder = cursor.substr(body_start);
+
+                int depth = 1;
+                size_t byte_idx = 0;
+                bool in_str = false;
+                bool in_char = false;
+                bool in_line_comm = false;
+                bool in_block_comm = false;
+
+                while (byte_idx < remainder.size() && depth > 0) {
+                    char b = remainder[byte_idx];
+                    char next = (byte_idx + 1 < remainder.size()) ? remainder[byte_idx + 1] : '\0';
+
+                    if (in_str) {
+                        if (b == '\\') { byte_idx += 2; continue; }
+                        if (b == '"') { in_str = false; }
+                    } else if (in_char) {
+                        if (b == '\\') { byte_idx += 2; continue; }
+                        if (b == '\'') { in_char = false; }
+                    } else if (in_line_comm) {
+                        if (b == '\n') { in_line_comm = false; }
+                    } else if (in_block_comm) {
+                        if (b == '*' && next == '/') { in_block_comm = false; byte_idx += 2; continue; }
+                    } else {
+                        if (b == 'R' && next == '"') {
+                            byte_idx += 2;
+                            size_t delim_start = byte_idx;
+                            while (byte_idx < remainder.size() && remainder[byte_idx] != '(') {
+                                byte_idx += 1;
+                            }
+                            std::string_view delim = remainder.substr(delim_start, byte_idx - delim_start);
+                            if (byte_idx < remainder.size()) {
+                                byte_idx += 1;
+                            }
+                            while (byte_idx < remainder.size()) {
+                                if (remainder[byte_idx] == ')') {
+                                    size_t after_paren = byte_idx + 1;
+                                    size_t end_delim = after_paren + delim.size();
+                                    if (end_delim < remainder.size() &&
+                                        remainder.substr(after_paren, delim.size()) == delim &&
+                                        remainder[end_delim] == '"') {
+                                        byte_idx = end_delim + 1;
+                                        break;
+                                    }
+                                }
+                                byte_idx += 1;
+                            }
+                            continue;
+                        } else if (b == '"') {
+                            in_str = true;
+                        } else if (b == '\'') {
+                            in_char = true;
+                        } else if (b == '/' && next == '/') {
+                            in_line_comm = true; byte_idx += 2; continue;
+                        } else if (b == '/' && next == '*') {
+                            in_block_comm = true; byte_idx += 2; continue;
+                        } else if (b == '{') {
+                            depth += 1;
+                        } else if (b == '}') {
+                            depth -= 1;
+                            if (depth == 0) {
+                                break;
+                            }
+                        }
+                    }
+                    byte_idx += 1;
+                }
+
+                if (depth != 0) {
+                    throw std::runtime_error("unclosed cpp block line: " + std::to_string(line) + " char: " + std::to_string(ch));
+                }
+
+                std::string_view full_cpp_chunk = cursor.substr(0, body_start + byte_idx + 1);
+                std::string_view cpp_code = remainder.substr(0, byte_idx);
+
+                tokens.push_back(Token{
+                    TokenType_CppBlock{ trim_and_remove_cr(cpp_code) },
+                    token_line,
+                    token_ch
+                });
+
+                update_position(full_cpp_chunk, line, ch);
+                cursor.remove_prefix(full_cpp_chunk.size());
+                continue;
+            }
+
+            bool matched = false;
+
+            for (const auto& rule : rules) {
+                if (std::regex_search(cursor.begin(), cursor.end(), m, rule.pattern, std::regex_constants::match_continuous)) {
+                    size_t match_len = static_cast<size_t>(m.length());
+                    std::string_view matched_text = cursor.substr(0, match_len);
+                    TokenType tok_ty = rule.constructor(matched_text);
+
+                    if (!std::holds_alternative<TokenType_Whitespace>(tok_ty) &&
+                        !std::holds_alternative<TokenType_Comment>(tok_ty) &&
+                        !std::holds_alternative<TokenType_InlineComment>(tok_ty)) {
+                        tokens.push_back(Token{
+                            std::move(tok_ty),
+                            line,
+                            ch
+                        });
+                    }
+
+                    update_position(matched_text, line, ch);
+                    cursor.remove_prefix(match_len);
+                    matched = true;
+                    break;
+                }
+            }
+
+            if (!matched) {
+                char next_char = cursor.front();
+                throw std::runtime_error(std::string("unexpected char: '") + next_char + "' line: " + std::to_string(line) + " char: " + std::to_string(ch));
+            }
+        }
+
+        return tokens;
+    }
+}

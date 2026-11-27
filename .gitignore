@@ -1,3 +1,8 @@
 /target
+/out
+*.gch
+*.pch
 *.exe
 *.obj
+
+

@@ -1,0 +1,104 @@
+use "std.sm";
+use "lexer.sm";
+
+func i32 main() [rw_mem, sys] {
+    var str code = read_file("assets/main.sm").value();
+
+    var avec<Token> tokens = tokenize(code);
+
+    print_tokens(tokens);
+}
+
+func str token_type_to_str(&TokenType ty) [sys] {
+    __cpp {
+        return std::visit([](const auto& val) -> std::string {
+            using T = std::decay_t<decltype(val)>;
+
+            // Warianty z danymi
+            if constexpr (std::is_same_v<T, TokenType_String>)    return std::format("String(\"{}\")", val.v);
+            if constexpr (std::is_same_v<T, TokenType_Name>)      return std::format("Name(\"{}\")", val.v);
+            if constexpr (std::is_same_v<T, TokenType_Int>)       return std::format("Int({})", val.v);
+            if constexpr (std::is_same_v<T, TokenType_Float>)     return std::format("Float({})", val.v);
+            if constexpr (std::is_same_v<T, TokenType_Bool>)      return std::format("Bool({})", val.v);
+            if constexpr (std::is_same_v<T, TokenType_CppBlock>)  return std::format("CppBlock(\"{}\")", val.v);
+
+            // Puste warianty
+            if constexpr (std::is_same_v<T, TokenType_Whitespace>)    return "Whitespace";
+            if constexpr (std::is_same_v<T, TokenType_Comment>)       return "Comment";
+            if constexpr (std::is_same_v<T, TokenType_InlineComment>) return "InlineComment";
+            if constexpr (std::is_same_v<T, TokenType_EOFc>)          return "EOFc";
+            if constexpr (std::is_same_v<T, TokenType_PrencOpen>)     return "PrencOpen";
+            if constexpr (std::is_same_v<T, TokenType_PrencClose>)    return "PrencClose";
+            if constexpr (std::is_same_v<T, TokenType_FancyOpen>)     return "FancyOpen";
+            if constexpr (std::is_same_v<T, TokenType_FancyClose>)    return "FancyClose";
+            if constexpr (std::is_same_v<T, TokenType_CubeOpen>)      return "CubeOpen";
+            if constexpr (std::is_same_v<T, TokenType_CubeClose>)     return "CubeClose";
+            if constexpr (std::is_same_v<T, TokenType_ArrowOpen>)     return "ArrowOpen";
+            if constexpr (std::is_same_v<T, TokenType_ArrowClose>)    return "ArrowClose";
+            if constexpr (std::is_same_v<T, TokenType_Semi>)          return "Semi";
+            if constexpr (std::is_same_v<T, TokenType_Dot>)           return "Dot";
+            if constexpr (std::is_same_v<T, TokenType_Comma>)         return "Comma";
+            if constexpr (std::is_same_v<T, TokenType_DiColon>)       return "DiColon";
+            if constexpr (std::is_same_v<T, TokenType_Set>)           return "Set";
+            if constexpr (std::is_same_v<T, TokenType_Eql>)           return "Eql";
+            if constexpr (std::is_same_v<T, TokenType_NEql>)          return "NEql";
+            if constexpr (std::is_same_v<T, TokenType_GOE>)           return "GOE";
+            if constexpr (std::is_same_v<T, TokenType_LOE>)           return "LOE";
+            if constexpr (std::is_same_v<T, TokenType_Modulo>)        return "Modulo";
+            if constexpr (std::is_same_v<T, TokenType_Add>)           return "Add";
+            if constexpr (std::is_same_v<T, TokenType_Sub>)           return "Sub";
+            if constexpr (std::is_same_v<T, TokenType_Div>)           return "Div";
+            if constexpr (std::is_same_v<T, TokenType_Mul>)           return "Mul";
+            if constexpr (std::is_same_v<T, TokenType_StrAdd>)        return "StrAdd";
+            if constexpr (std::is_same_v<T, TokenType_AddSet>)        return "AddSet";
+            if constexpr (std::is_same_v<T, TokenType_SubSet>)        return "SubSet";
+            if constexpr (std::is_same_v<T, TokenType_DivSet>)        return "DivSet";
+            if constexpr (std::is_same_v<T, TokenType_MulSet>)        return "MulSet";
+            if constexpr (std::is_same_v<T, TokenType_StrAddSet>)     return "StrAddSet";
+            if constexpr (std::is_same_v<T, TokenType_Or>)            return "Or";
+            if constexpr (std::is_same_v<T, TokenType_And>)           return "And";
+            if constexpr (std::is_same_v<T, TokenType_Xor>)           return "Xor";
+            if constexpr (std::is_same_v<T, TokenType_BOr>)           return "BOr";
+            if constexpr (std::is_same_v<T, TokenType_BAnd>)          return "BAnd";
+            if constexpr (std::is_same_v<T, TokenType_BXor>)          return "BXor";
+            if constexpr (std::is_same_v<T, TokenType_Not>)           return "Not";
+
+            // Słowa kluczowe
+            if constexpr (std::is_same_v<T, TokenType_KeyFunc>)     return "KeyFunc";
+            if constexpr (std::is_same_v<T, TokenType_KeyRet>)      return "KeyRet";
+            if constexpr (std::is_same_v<T, TokenType_KeyVar>)      return "KeyVar";
+            if constexpr (std::is_same_v<T, TokenType_KeyWhile>)    return "KeyWhile";
+            if constexpr (std::is_same_v<T, TokenType_KeyIf>)       return "KeyIf";
+            if constexpr (std::is_same_v<T, TokenType_KeyElse>)     return "KeyElse";
+            if constexpr (std::is_same_v<T, TokenType_KeyFor>)      return "KeyFor";
+            if constexpr (std::is_same_v<T, TokenType_KeyStruct>)   return "KeyStruct";
+            if constexpr (std::is_same_v<T, TokenType_KeyClass>)    return "KeyClass";
+            if constexpr (std::is_same_v<T, TokenType_KeyMut>)      return "KeyMut";
+            if constexpr (std::is_same_v<T, TokenType_KeyBreak>)    return "KeyBreak";
+            if constexpr (std::is_same_v<T, TokenType_KeyContinue>) return "KeyContinue";
+            if constexpr (std::is_same_v<T, TokenType_KeyPub>)      return "KeyPub";
+            if constexpr (std::is_same_v<T, TokenType_KeyNew>)      return "KeyNew";
+            if constexpr (std::is_same_v<T, TokenType_KeyDelete>)   return "KeyDelete";
+            if constexpr (std::is_same_v<T, TokenType_KeyEnum>)     return "KeyEnum";
+            if constexpr (std::is_same_v<T, TokenType_KeyOption>)   return "KeyOption";
+            if constexpr (std::is_same_v<T, TokenType_KeyUse>)      return "KeyUse";
+
+            return "Unknown";
+        }, ty);
+    }
+}
+
+
+func void print_tokens(avec<Token> tokens) [sys] {
+    __cpp {
+        std::cout << "[\n";
+        for (const auto& tok : tokens) {
+            std::cout << "    Token {\n"
+                      << "        type: " << token_type_to_str(tok.type) << ",\n"
+                      << "        line: " << tok.line << ",\n"
+                      << "        ch: " << tok.ch << ",\n"
+                      << "    },\n";
+        }
+        std::cout << "]\n";
+    }
+}

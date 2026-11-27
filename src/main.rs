@@ -1,64 +1,113 @@
 use std::fs;
-use std::process::Command;
-use std::os::windows::process::CommandExt;
+
+use crate::{codegen::generate_code, lexer::{TokenType, tokenize}, parser::{parse, pre_parse::pre_parse}};
 
 mod lexer;
-mod pre_ast;
-mod var_find;
-mod ast;
-mod cpp_maker;
 
+mod parser;
+
+mod ty;
+
+mod codegen;
 
 fn main() {
-    let lexer_output = lexer::tokenize("assets/code/main.sm");
-    let pre = pre_ast::pre_parse(&lexer_output);
-    let vars = var_find::find_var(&pre);
-    let ast = ast::ast::parse_ast(&pre, &vars);
-    let code = cpp_maker::make_cpp(&ast, &vars);
+    let sm_code_main = fs::read_to_string("assets/main.sm").unwrap();
 
-    fs::write("assets/out.cpp", code).expect("failed to save file");
-    
-    priti_print();
-    compile_and_run();
-}
+    let tokens_main = tokenize(&sm_code_main, "main.sm").unwrap();
 
-#[allow(dead_code)]
-fn priti_print() {
+    let mut files = Vec::new();
 
-    let full_command = "clang-format -i assets/out.cpp";
+    let mut pre_parser_outputs_main = pre_parse(tokens_main.clone());
 
-    let status = Command::new("cmd")
-        .raw_arg("/C")
-        .raw_arg(full_command)
-        .status()
-        .expect("failed to compile");
+    files.append(&mut pre_parser_outputs_main);
 
-    if !status.success() {
-        println!("error: priti print error: {:?}", status.code());
+    {
+        let mut i = 0;
+        while i < tokens_main.len() {
+            if tokens_main[i].ty == TokenType::KeyUse {
+                i += 1;
+                let string = if let TokenType::String(string) = tokens_main[i].ty.clone() { string } else { panic!("incorrect use use got: {:#?}", tokens_main[i]) };
+
+                let code = fs::read_to_string(format!("assets/{}", string)).unwrap();
+
+                let tokens = tokenize(&code, &string).unwrap();
+
+                let mut pre_parser_outputs = pre_parse(tokens);
+
+                files.append(&mut pre_parser_outputs);
+            }
+
+            i += 1;
+        }
     }
+
+
+    let ast = parse(files);
+
+    //println!("{:#?}", ast);
+
+    generate_code(ast);
 }
 
-#[allow(dead_code)]
-fn compile_and_run() {
-    let vcvars_path = r"C:\Program Files\Microsoft Visual Studio\18\Community\VC\Auxiliary\Build\vcvars64.bat";
-    let source_file = "assets/out.cpp";
-    let output_file = "assets/program.exe";
+/* TODO:
 
-    let full_command = String::from("call \"") + vcvars_path + "\" && " +
-        "cl /EHsc /std:c++17 \"" + source_file + "\" /Fe:\"" + output_file + "\" && " +
-        "\"" + output_file + "\"";
+break & continue lables
+for loops
+loop loops
+options
+classes
+better types
 
-    println!("runing MSVC");
+custom enum values
+option codegen
 
-    let status = Command::new("cmd")
-        .raw_arg("/C")
-        .raw_arg(full_command)
-        .status()
-        .expect("failed to compile");
+std:
+svec
+avec
+bvec
+sbuff
+hbuff
+str
+strv
+res
+op
+up
+sp
 
-    if status.success() {
-        println!("sucess");
-    } else {
-        println!("error: exit code: {:?}", status.code());
-    }
-}
+tags:
+r_mem
+w_mem
+rw_mem
+arg_mem
+r_glob
+w_glob
+rw_glob
+sys
+unsafe
+ignorible
+precomp
+
+
+minimum:
++avec
+bvec
+str
+strv
+res
+op
+up
+
+enum
+option
+class
+for
+while
+loop
+
+multifile
+
+
+
+
+
+ */
